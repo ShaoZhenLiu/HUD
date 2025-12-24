@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>HUD Matrix Control</title>
+    <style>
+        body {
+            background-color: #000;
+            /* background-image: linear-gradient(rgba(0,0,0,0.5), rgba(0,0,0,0.5)), url('https://images.unsplash.com/photo-1492144534655-ae79c964c9d7?auto=format&fit=crop&w=1920&q=80'); */
+            background-size: cover;
+            background-position: center;
+            height: 100vh;
+            margin: 0;
+            overflow: hidden;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            color: white;
+            font-family: Arial, sans-serif;
+        }
+
+        /* 主容器：相对定位，作为内部绝对定位元素的坐标系 */
+        .hud-wrapper {
+            position: relative;
+            width: 1000px;
+            height: 350px;
+            /* 边框仅用于调试范围，实际可去除 */
+            /* border: 1px dashed rgba(255,255,255,0.2); */
+            transform-origin: center center;
+            transition: all 0.3s ease;
+        }
+
+        /* 所有可控组件默认设为绝对定位，且带有过渡动画 */
+        [data-id] {
+            position: absolute; 
+            transition: all 0.3s cubic-bezier(0.25, 0.8, 0.25, 1);
+            /* 建议改成 top left，这样 scale 缩放时，x/y 坐标依然代表元素的左上角，比较符合直觉 */
+            transform-origin: top left; 
+        }
+
+        /* 但速度表是中心对称图形，它的缩放最好是中心 */
+        .speedometer-group[data-id="speedometer"] {
+            transform-origin: center center;
+        }
+
+        /* --- 内部元素样式 (保持美观，但位置由 JS 控制) --- */
+        
+        /* 左上：导航 */
+        .left-panel-group { display: flex; flex-direction: column; gap: 5px; width: 200px; }
+        .nav-row { display: flex; align-items: center; gap: 10px; }
+        .nav-bar { width: 4px; height: 50px; background: #06b6d4; box-shadow: 0 0 8px #06b6d4; }
+        .nav-text { font-size: 26px; font-weight: 500; margin-left: 10px; }
+
+        /* 右上：状态 */
+        .right-panel-group { display: flex; align-items: center; gap: 20px; width: 300px; justify-content: flex-end; }
+        .limit-sign { width: 50px; height: 50px; border: 4px solid #ef4444; border-radius: 50%; display: flex; justify-content: center; align-items: center; font-size: 24px; font-weight: bold; background: rgba(0,0,0,0.3); }
+        .gear { font-size: 40px; font-weight: 600; }
+        .trip { font-size: 24px; }
+
+        /* 中间：速度 */
+        .speedometer-group { width: 180px; height: 180px; display: flex; flex-direction: column; justify-content: center; align-items: center; }
+        .speed-ring { position: absolute; top:0; left:0; width:100%; height:100%; border-radius:50%; background: conic-gradient(from 140deg, rgba(255,255,255,0.1) 0deg, #3b82f6 200deg, transparent 200deg); -webkit-mask: radial-gradient(transparent 62%, black 63%); mask: radial-gradient(transparent 62%, black 63%); }
+        .speed-text { font-size: 80px; font-weight: 700; line-height: 1; z-index: 2;}
+        .speed-unit { font-size: 16px; opacity: 0.8; margin-top: 5px; }
+
+        /* 分割线 */
+        .separator-svg { width: 1000px; height: 60px; overflow: visible; }
+        .separator-svg path { stroke: white; stroke-width: 2.5; fill: none; filter: drop-shadow(0 0 5px white); }
+
+        /* 左下：路名 */
+        .bottom-left-group { display: flex; align-items: center; gap: 10px; font-size: 24px; width: 250px;}
+
+        /* 右下：车距 */
+        .bottom-right-group { display: flex; align-items: center; justify-content: flex-end; gap: 10px; font-size: 22px; width: 250px; }
+
+    </style>
+</head>
+<body>
+
+<div class="hud-wrapper" data-id="hud_wrapper">
+    
+    <div class="left-panel-group" data-id="left_panel_top">
+        <div class="nav-row">
+            <div class="nav-bar"></div>
+            <svg style="width:36px;height:36px;fill:white;" viewBox="0 0 24 24"><path d="M12 4l-8 8h6v8h4v-8h6z"/></svg>
+            <div class="nav-text" data-id="val_dist_next">3km</div>
+        </div>
+    </div>
+
+    <div class="right-panel-group" data-id="right_panel_top">
+        <div class="limit-sign" data-id="val_speed_limit">60</div>
+        <div class="gear" data-id="val_gear">D</div>
+        <div class="trip" data-id="val_trip">5.2km</div>
+    </div>
+
+    <div class="speedometer-group" data-id="speedometer">
+        <div class="speed-ring"></div>
+        <div class="speed-text" data-id="val_speed">56</div>
+        <div class="speed-unit" data-id="val_speed_unit">km/h</div>
+    </div>
+
+    <div data-id="separator_layer">
+        <svg class="separator-svg" viewBox="0 0 1000 60" preserveAspectRatio="none">
+            <path d="M 0,10 L 380,10 Q 420,10 440,30 Q 500,80 560,30 Q 580,10 620,10 L 1000,10" />
+        </svg>
+    </div>
+
+    <div class="bottom-left-group" data-id="left_panel_bottom">
+        <svg style="width:24px;height:24px;fill:white;" viewBox="0 0 24 24"><path d="M18 19H6c-.55 0-1-.45-1-1V6c0-.55.45-1 1-1h12c.55 0 1 .45 1 1v12c0 .55-.45 1-1 1zm-7-1h2v-3h-2v3zm0-5h2v-3h-2v3zm0-5h2V5h-2v3z"/></svg>
+        <span data-id="val_road_name">主干道</span>
+    </div>
+
+    <div class="bottom-right-group" data-id="right_panel_bottom">
+        <span data-id="val_car_dist_label">车距:</span>
+        <span data-id="val_car_dist">17.4m</span>
+    </div>
+
+</div>
+
+<script>
+    // 轮询并渲染
+    async function syncView() {
+        try {
+            // 请求渲染好的 CSS 数据
+            const res = await fetch('/api/view'); 
+            const data = await res.json();
+            
+            for (const [id, props] of Object.entries(data)) {
+                const el = document.querySelector(`[data-id="${id}"]`);
+                if (!el) continue;
+
+                // 1. 应用样式 (CSS)
+                if (props.style) {
+                    Object.assign(el.style, props.style);
+                }
+
+                // 2. 应用文本 (Text)
+                // 注意：如果 data-id 是容器，不要覆盖 innerText，否则图标会消失
+                // 只有当服务器明确发来 text 且不为空时才更新
+                if (props.text !== undefined && props.text !== null) {
+                    // 简单判断：如果元素内部没有子标签，可以直接替换文本
+                    // 或者我们约定只有 val_ 开头的 ID 才是纯文本字段
+                    if (id.startsWith('val_') || el.children.length === 0) {
+                        el.innerText = props.text;
+                    }
+                }
+            }
+        } catch (e) {
+            console.error(e);
+        }
+    }
+    // 高频刷新保证流畅
+    setInterval(syncView, 100);
+
+    // --- 调试工具：点击屏幕显示坐标 ---
+    document.querySelector('.hud-wrapper').addEventListener('click', function(e) {
+        // 获取点击位置相对于 hud-wrapper 的坐标
+        const rect = this.getBoundingClientRect();
+        const x = Math.round(e.clientX - rect.left);
+        const y = Math.round(e.clientY - rect.top);
+        
+        console.log(`点击坐标: x=${x}, y=${y}`);
+        
+        // 可选：直接在界面上显示一个小红点标记，方便确认
+        const marker = document.createElement('div');
+        marker.style.position = 'absolute';
+        marker.style.left = x + 'px';
+        marker.style.top = y + 'px';
+        marker.style.width = '4px';
+        marker.style.height = '4px';
+        marker.style.background = 'red';
+        marker.style.borderRadius = '50%';
+        marker.style.pointerEvents = 'none'; // 防止阻挡下一次点击
+        this.appendChild(marker);
+        
+        // 提示信息
+        alert(`坐标已复制到控制台: x=${x}, y=${y}\n你可以将此填入 app.py`);
+    });
+</script>
+</body>
+</html>

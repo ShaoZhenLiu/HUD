@@ -1,0 +1,38 @@
+{
+    "speedometer": {
+        "x": 529,
+        "y": 104,
+        "scale": 1.04,
+        "visible": true
+    },
+    "left_panel_top": {
+        "x": 121,
+        "y": 135,
+        "scale": 0.81,
+        "visible": true
+    },
+    "right_panel_top": {
+        "x": 869,
+        "y": 86,
+        "scale": 1.15,
+        "visible": true
+    },
+    "left_panel_bottom": {
+        "x": 293,
+        "y": 279,
+        "scale": 1.06,
+        "visible": true
+    },
+    "right_panel_bottom": {
+        "x": 870,
+        "y": 274,
+        "scale": 1.1,
+        "visible": true
+    },
+    "separator_layer": {
+        "x": 0,
+        "y": 201,
+        "scale": 1.0,
+        "visible": true
+    }
+}

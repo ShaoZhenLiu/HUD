@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>HUD Remote Interface</title>
+    <style>
+        :root {
+            --hud-white: #ffffff;
+            --hud-glow: rgba(255, 255, 255, 0.6);
+            --hud-blue: #3b82f6;
+            --hud-cyan: #06b6d4;
+            --hud-red: #ef4444;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            background-color: #000;
+            /* background-image: linear-gradient(rgba(0,0,0,0.5), rgba(0,0,0,0.5)), url('https://images.unsplash.com/photo-1492144534655-ae79c964c9d7?auto=format&fit=crop&w=1920&q=80'); */
+            background-size: cover;
+            background-position: center;
+            font-family: 'Roboto', 'Helvetica Neue', Arial, sans-serif;
+            color: var(--hud-white);
+            height: 100vh;
+            overflow: hidden;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .hud-wrapper {
+            position: relative;
+            width: 1000px;
+            height: 350px;
+            text-shadow: 0 0 5px var(--hud-glow);
+            transition: all 0.3s ease; /* 让整体移动平滑 */
+        }
+
+        /* 基础布局样式保持不变 */
+        .hud-top-section {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-end;
+            height: 200px;
+            padding-bottom: 5px;
+            padding-left: 20px;
+            padding-right: 20px;
+            position: relative;
+            z-index: 2;
+        }
+
+        .hud-bottom-section {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            height: 100px;
+            padding-top: 10px;
+            padding-left: 20px;
+            padding-right: 20px;
+            position: relative;
+            z-index: 2;
+        }
+
+        .left-group-top { display: flex; flex-direction: column; gap: 5px; transition: all 0.2s; position: relative; }
+        .nav-container { display: flex; align-items: center; gap: 15px; }
+        .nav-bar { width: 4px; height: 50px; background: linear-gradient(to top, rgba(6, 182, 212, 0.1), var(--hud-cyan)); box-shadow: 0 0 8px var(--hud-cyan); border-radius: 2px; }
+        .nav-arrow svg { width: 36px; height: 36px; fill: var(--hud-white); filter: drop-shadow(0 0 4px white); }
+        .nav-distance { font-size: 26px; font-weight: 500; display: flex; align-items: center; gap: 8px; margin-left: 5px; }
+        
+        .center-speedometer {
+            position: absolute;
+            left: 50%;
+            top: 50px;
+            transform: translateX(-50%); /* 注意：如果要完全控制left，可能需要覆盖这个transform */
+            width: 180px;
+            height: 180px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 3;
+            transition: all 0.2s; /* 平滑过渡位置变化 */
+        }
+
+        .speed-ring {
+            position: absolute; width: 100%; height: 100%; border-radius: 50%;
+            background: conic-gradient(from 140deg, rgba(255,255,255,0.05) 0deg, var(--hud-blue) 200deg, transparent 200deg);
+            -webkit-mask: radial-gradient(transparent 62%, black 63%);
+            mask: radial-gradient(transparent 62%, black 63%);
+        }
+
+        .speed-text { font-size: 80px; font-weight: 700; line-height: 1; margin-top: 10px; }
+        .speed-unit { font-size: 16px; opacity: 0.8; margin-top: 5px; }
+
+        .right-group-top { display: flex; align-items: center; gap: 25px; padding-bottom: 5px; transition: all 0.2s; position: relative; }
+        .limit-sign { width: 50px; height: 50px; border: 4px solid var(--hud-red); border-radius: 50%; display: flex; justify-content: center; align-items: center; font-size: 24px; font-weight: bold; box-shadow: 0 0 10px rgba(239, 68, 68, 0.5); background: rgba(0,0,0,0.3); }
+        .gear { font-size: 40px; font-weight: 600; }
+        .trip { font-size: 24px; }
+
+        .separator-layer { position: absolute; top: 200px; left: 0; width: 100%; height: 60px; z-index: 1; pointer-events: none; transition: top 0.2s; }
+        .separator-svg { width: 100%; height: 100%; stroke: var(--hud-white); stroke-width: 2.5; fill: none; filter: drop-shadow(0 0 6px var(--hud-white)); stroke-linecap: round; }
+
+        .left-group-bottom { display: flex; align-items: center; gap: 10px; font-size: 24px; font-weight: 500; transition: all 0.2s; position: relative; }
+        .right-group-bottom { display: flex; align-items: center; justify-content: flex-end; width: 300px; margin-left: auto; gap: 12px; font-size: 22px; transition: all 0.2s; position: relative; }
+        
+        .icon-svg { fill: currentColor; display: inline-block; vertical-align: middle; }
+        .icon-stroke { fill: none; stroke: currentColor; stroke-width: 2; }
+    </style>
+</head>
+<body>
+
+<div class="hud-wrapper" data-id="hud_wrapper">
+    <div class="hud-top-section">
+        <div class="left-group-top" data-id="left_panel_top">
+            <div class="nav-container">
+                <div class="nav-bar"></div>
+                <div class="nav-arrow"><svg viewBox="0 0 24 24"><path d="M12 4l-8 8h6v8h4v-8h6z"/></svg></div>
+            </div>
+            <div class="nav-distance">
+                <svg class="icon-svg" style="width:20px;height:20px;" viewBox="0 0 24 24"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5s1.12-2.5 2.5-2.5 2.5 1.12 2.5 2.5-1.12 2.5-2.5 2.5z"/></svg>
+                <span data-id="val_dist_next">3km</span>
+            </div>
+        </div>
+
+        <div class="right-group-top" data-id="right_panel_top">
+            <div class="limit-sign" data-id="val_speed_limit">60</div>
+            <div class="gear" data-id="val_gear">D</div>
+            <div class="trip" data-id="val_trip">5.2km</div>
+        </div>
+    </div>
+
+    <div class="center-speedometer" data-id="speedometer">
+        <div class="speed-ring"></div>
+        <div class="speed-text" data-id="val_speed">56</div>
+        <div class="speed-unit">km/h</div>
+    </div>
+
+    <div class="separator-layer" data-id="separator_line">
+        <svg class="separator-svg" viewBox="0 0 1000 60" preserveAspectRatio="none">
+            <path d="M 0,10 L 380,10 Q 420,10 440,30 Q 500,80 560,30 Q 580,10 620,10 L 1000,10" />
+        </svg>
+    </div>
+
+    <div class="hud-bottom-section">
+        <div class="left-group-bottom" data-id="left_panel_bottom">
+            <svg class="icon-svg" style="width:24px;height:24px;" viewBox="0 0 24 24">
+                <path d="M18 19H6c-.55 0-1-.45-1-1V6c0-.55.45-1 1-1h12c.55 0 1 .45 1 1v12c0 .55-.45 1-1 1zm-7-1h2v-3h-2v3zm0-5h2v-3h-2v3zm0-5h2V5h-2v3z"/>
+            </svg>
+            <span data-id="val_road_name">主干道</span>
+        </div>
+
+        <div class="right-group-bottom" data-id="right_panel_bottom">
+            <svg class="icon-stroke" style="width:36px;height:24px;" viewBox="0 0 50 24">
+                <path d="M5 12 h10 v-4 h-2 l-2 -4 h-4 l-2 4 h-2 v8 h2 m8 0 h2" />
+                <path d="M25 10 h14 v-5 h-2 l-2 -5 h-6 l-2 5 h-2 v9 h2 m12 0 h2" />
+            </svg>
+            <span data-id="val_car_dist_label">车距:</span>
+            <span data-id="val_car_dist">17.4m</span>
+        </div>
+    </div>
+</div>
+
+<script>
+    // 自动轮询机制
+    async function fetchAndUpdateLayout() {
+        try {
+            const response = await fetch('/api/layout');
+            if (response.ok) {
+                const layoutData = await response.json();
+                updateDOM(layoutData);
+            }
+        } catch (error) {
+            console.error("Polling error:", error);
+        }
+    }
+
+    function updateDOM(data) {
+        for (const [id, config] of Object.entries(data)) {
+            const element = document.querySelector(`[data-id="${id}"]`);
+            if (!element) continue;
+
+            // 1. 更新文本
+            if (config.text !== undefined) {
+                element.innerText = config.text;
+            }
+
+            // 2. 更新样式 (位置、颜色等)
+            if (config.style) {
+                for (const [prop, value] of Object.entries(config.style)) {
+                    element.style[prop] = value;
+                }
+            }
+        }
+    }
+
+    // 每 200 毫秒同步一次
+    setInterval(fetchAndUpdateLayout, 200);
+</script>
+
+</body>
+</html>
